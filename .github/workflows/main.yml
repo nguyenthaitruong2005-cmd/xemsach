@@ -1,0 +1,28 @@
+name: Build XemSach cho Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Cai thu vien, tai libmpv + yt-dlp + ffmpeg, chay test
+        shell: pwsh
+        run: ./scripts/setup_windows.ps1
+      - name: Dong goi bang PyInstaller
+        shell: pwsh
+        run: ./scripts/build_windows.ps1
+      - name: Tai len ket qua
+        uses: actions/upload-artifact@v4
+        with:
+          name: XemSach-Windows
+          path: dist/XemSach
