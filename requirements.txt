@@ -1,0 +1,4 @@
+# Lõi – nhẹ: chỉ Qt Widgets (không kéo theo Chromium/WebEngine)
+PySide6-Essentials>=6.7
+python-mpv>=1.0.6
+yt-dlp>=2025.1.1
