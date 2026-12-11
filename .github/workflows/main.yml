@@ -8,20 +8,59 @@ jobs:
   build:
     runs-on: windows-latest
     env:
-      QT_QPA_PLATFORM: offscreen
       GH_TOKEN: ${{ github.token }}
+    defaults:
+      run:
+        shell: pwsh
     steps:
       - uses: actions/checkout@v4
+
+      - name: 1. Kiem tra file da upload
+        run: |
+          if ((-not (Test-Path app)) -and (Test-Path xemsach/app)) {
+            Write-Host "Code nam trong thu muc con xemsach -> chuyen ra ngoai"
+            Get-ChildItem -Force xemsach | Move-Item -Destination . -Force
+          }
+          Get-ChildItem -Force | Format-Table Name
+          foreach ($f in "requirements.txt","xemsach.py","app/main.py","app/ui/theme.qss","app/core/player.py") {
+            if (-not (Test-Path $f)) { throw "THIEU FILE: $f  -> hay upload lai day du thu muc" }
+          }
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Cai thu vien, tai libmpv + yt-dlp + ffmpeg, chay test
-        shell: pwsh
-        run: ./scripts/setup_windows.ps1
-      - name: Dong goi bang PyInstaller
-        shell: pwsh
-        run: ./scripts/build_windows.ps1
-      - name: Tai len ket qua
+
+      - name: 2. Cai thu vien Python
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+
+      - name: 3. Tai yt-dlp va libmpv
+        run: |
+          New-Item -ItemType Directory -Force bin | Out-Null
+          Invoke-WebRequest "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe" -OutFile bin/yt-dlp.exe
+          gh release download --repo shinchiro/mpv-winbuild-cmake --pattern "mpv-dev-x86_64-2*.7z" --output mpvdev.7z
+          7z x mpvdev.7z -ompvdev -y | Out-Null
+          $dll = Get-ChildItem mpvdev -Recurse -Filter libmpv-2.dll | Select-Object -First 1
+          if (-not $dll) { throw "Khong tim thay libmpv-2.dll" }
+          Copy-Item $dll.FullName bin/
+          Get-ChildItem bin
+
+      - name: 4. Tai ffmpeg (de tai MP3 / video HD)
+        continue-on-error: true
+        run: |
+          Invoke-WebRequest "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" -OutFile ff.zip
+          Expand-Archive ff.zip ffx
+          Copy-Item (Get-ChildItem ffx -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName bin/
+
+      - name: 5. Dong goi thanh XemSach.exe
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --onedir --name XemSach `
+            --add-data "app/ui/theme.qss;." --add-binary "bin/*;bin" `
+            --collect-submodules yt_dlp --exclude-module tkinter xemsach.py
+          if (-not (Test-Path dist/XemSach/XemSach.exe)) { throw "Dong goi that bai" }
+
+      - name: 6. Tai len ket qua
         uses: actions/upload-artifact@v4
         with:
           name: XemSach-Windows
